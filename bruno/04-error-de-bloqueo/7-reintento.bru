@@ -1,0 +1,36 @@
+meta {
+  name: 7 Reintento del cliente (201)
+  type: http
+  seq: 7
+}
+
+post {
+  url: {{baseUrl}}/api/transactions/deposits
+  body: json
+  auth: none
+}
+
+headers {
+  X-Correlation-Id: bruno-reintento
+}
+
+body:json {
+  {
+    "accountNumber": "{{cuentaDemo}}",
+    "amount": 1.00,
+    "description": "Bruno: reintento tras el 503"
+  }
+}
+
+tests {
+  test("el reintento que pide Retry-After funciona (201)", function () {
+    expect(res.getStatus()).to.equal(201);
+  });
+  test("y es rápido: la cuenta ya está libre", function () {
+    expect(res.getResponseTime()).to.be.below(1000);
+  });
+}
+
+docs {
+  Lo que haría un cliente al recibir el 503: esperar 1 s y reintentar. Es seguro porque el depósito fallido **no escribió nada**.
+}

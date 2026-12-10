@@ -1,0 +1,41 @@
+meta {
+  name: 3 Retiro
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/api/transactions/withdrawals
+  body: json
+  auth: none
+}
+
+headers {
+  X-Correlation-Id: bruno-retiro
+}
+
+body:json {
+  {
+    "accountNumber": "{{cuentaOrigen}}",
+    "amount": 50000.00,
+    "description": "Bruno: retiro"
+  }
+}
+
+script:post-response {
+  bru.setVar("saldoTrasRetiro", res.getBody().sourceBalanceAfter);
+}
+
+tests {
+  test("responde 201 Created", function () {
+    expect(res.getStatus()).to.equal(201);
+  });
+  test("el saldo baja exactamente $50.000", function () {
+    const esperado = bru.getVar("saldoTrasDeposito") - 50000;
+    expect(res.getBody().sourceBalanceAfter).to.equal(esperado);
+  });
+}
+
+docs {
+  Retira $50.000 de la misma cuenta y comprueba que el saldo es **el del depósito menos $50.000**.
+}

@@ -1,0 +1,29 @@
+meta {
+  name: 5 Cuántos (métrica)
+  type: http
+  seq: 5
+}
+
+get {
+  url: {{baseUrl}}/actuator/prometheus
+  body: none
+  auth: none
+}
+
+headers {
+  Accept: text/plain
+}
+
+tests {
+  test("la métrica cuenta los fallos por ACCOUNT_LOCKED", function () {
+    expect(res.getStatus()).to.equal(200);
+    const linea = String(res.getBody()).split("\n")
+      .find(l => l.startsWith('banking_transactions_total{outcome="error",reason="ACCOUNT_LOCKED"'));
+    expect(linea, "no hay serie ACCOUNT_LOCKED").to.exist;
+    expect(Number(linea.split(" ").pop())).to.be.at.least(1);
+  });
+}
+
+docs {
+  La métrica `banking_transactions_total{outcome="error", reason="ACCOUNT_LOCKED"}` permite **contar y alertar** este error, separado de los rechazos de negocio.
+}

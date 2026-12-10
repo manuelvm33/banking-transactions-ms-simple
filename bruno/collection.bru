@@ -1,0 +1,16 @@
+docs {
+  # Pruebas del servicio banking-transactions-ms-simple
+
+  Colección para probar el servicio a mano o con el **Runner** de Bruno, en orden:
+
+  1. **Salud**: el servicio está arriba.
+  2. **Operaciones**: depósito, consulta, retiro, transferencia, historial y conversión. Cada paso usa el resultado del anterior (saldos y referencias).
+  3. **Reglas de negocio**: los rechazos esperados (4xx) con su código.
+  4. **Error de bloqueo**: se provoca el 503 `ACCOUNT_LOCKED`, se sigue por log, traza y métrica, y se verifica la solución.
+
+  **Antes de correrla:**
+  - Arrancar la app con el perfil `local` (`--spring.profiles.active=local`). La consola debe decir `Demo scenario ENABLED`. Sin ese perfil, la carpeta 4 falla con 404.
+  - Elegir el entorno **local** (arriba a la derecha en Bruno).
+
+  Guía completa: `docs/pruebas-bruno.md`.
+}

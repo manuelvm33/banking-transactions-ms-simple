@@ -1,0 +1,27 @@
+meta {
+  name: 2 Consultar el comprobante
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/api/transactions/{{referenciaDeposito}}
+  body: none
+  auth: none
+}
+
+tests {
+  test("responde 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+  test("es el mismo depósito del paso 1", function () {
+    const body = res.getBody();
+    expect(body.reference).to.equal(bru.getVar("referenciaDeposito"));
+    expect(body.type).to.equal("DEPOSIT");
+    expect(body.targetBalanceAfter).to.equal(bru.getVar("saldoTrasDeposito"));
+  });
+}
+
+docs {
+  Busca el depósito por su referencia: el comprobante queda guardado y coincide con lo que se respondió.
+}

@@ -1,0 +1,24 @@
+meta {
+  name: El servicio está arriba
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/actuator/health
+  body: none
+  auth: none
+}
+
+tests {
+  test("responde 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+  test("el estado es UP", function () {
+    expect(res.getBody().status).to.equal("UP");
+  });
+}
+
+docs {
+  Comprueba que el proceso está vivo. Ojo: **UP no significa que las operaciones funcionen**; eso lo prueban las carpetas siguientes.
+}

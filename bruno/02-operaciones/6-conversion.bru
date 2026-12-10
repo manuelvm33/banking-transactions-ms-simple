@@ -1,0 +1,32 @@
+meta {
+  name: 6 Conversión COP a USD
+  type: http
+  seq: 6
+}
+
+get {
+  url: {{baseUrl}}/api/exchange/convert?amount=100000&to=USD
+  body: none
+  auth: none
+}
+
+params:query {
+  amount: 100000
+  to: USD
+}
+
+tests {
+  test("responde 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+  test("convierte con la tasa fija de la configuración", function () {
+    const body = res.getBody();
+    expect(body.from).to.equal("COP");
+    expect(body.to).to.equal("USD");
+    expect(body.convertedAmount).to.be.closeTo(100000 / body.rate, 0.01);
+  });
+}
+
+docs {
+  Conversión informativa: **no mueve dinero**. Usa una tasa fija configurada.
+}

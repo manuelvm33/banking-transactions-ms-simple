@@ -1,0 +1,29 @@
+meta {
+  name: 6 Verificar la solución (holdMs=1000)
+  type: http
+  seq: 6
+}
+
+post {
+  url: {{baseUrl}}/api/demo/lock-conflict?holdMs=1000
+  body: none
+  auth: none
+}
+
+params:query {
+  holdMs: 1000
+}
+
+tests {
+  test("si la cuenta se libera en 1 s, el depósito sale bien (200)", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody().type).to.equal("DEPOSIT");
+  });
+  test("y responde antes del límite de 2 s", function () {
+    expect(res.getResponseTime()).to.be.below(2000);
+  });
+}
+
+docs {
+  Se cambia **una sola variable**: cuánto tiempo se retiene la cuenta. Con 3 s falla siempre; con 1 s funciona. Eso confirma la causa.
+}

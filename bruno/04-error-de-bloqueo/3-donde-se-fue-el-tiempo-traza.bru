@@ -1,0 +1,40 @@
+meta {
+  name: 3 Dónde se fue el tiempo (traza)
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/api/monitoring/traces/{{traceIdBloqueo}}
+  body: none
+  auth: none
+}
+
+script:pre-request {
+  // OpenTelemetry envia los spans en lotes, como maximo cada 5 s: la traza puede tardar hasta 5 s
+  // en estar disponible. Se espera 5,5 s, igual que el dashboard antes de abrir la traza.
+  await new Promise(resolve => setTimeout(resolve, 5500));
+}
+
+tests {
+  test("la traza existe", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+  test("la petición HTTP respondió 503", function () {
+    const raiz = res.getBody().find(s => s.parentSpanId === null);
+    expect(raiz.attributes.status).to.equal("503");
+  });
+  test("el depósito falló tras esperar ~2 s (el límite)", function () {
+    const deposito = res.getBody().find(s => s.name === "transaction deposit");
+    expect(deposito.error).to.equal(true);
+    expect(deposito.durationMicros / 1000).to.be.within(1900, 2600);
+  });
+}
+
+docs {
+  La traza muestra que el depósito pasó **~2 s esperando** y falló: no es lentitud de la base ni del código, es **espera por una cuenta ocupada**.
+
+  El resto hasta ~3 s es la demo esperando a que termine el hilo que retenía la cuenta.
+
+  Antes de consultar se esperan **5,5 s**: OpenTelemetry envía las trazas en lotes, como máximo cada 5 s.
+}

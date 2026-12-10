@@ -1,0 +1,43 @@
+meta {
+  name: 1 Provocar el error (503)
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/api/demo/lock-conflict
+  body: none
+  auth: none
+}
+
+headers {
+  X-Correlation-Id: bruno-bloqueo
+}
+
+script:post-response {
+  bru.setVar("traceIdBloqueo", res.getBody().traceId);
+}
+
+tests {
+  test("responde 503 (si es 404: falta el perfil local)", function () {
+    expect(res.getStatus()).to.equal(503);
+  });
+  test("con el código ACCOUNT_LOCKED", function () {
+    expect(res.getBody().code).to.equal("ACCOUNT_LOCKED");
+  });
+  test("le dice al cliente que reintente en 1 s (Retry-After)", function () {
+    expect(res.getHeader("retry-after")).to.equal("1");
+  });
+  test("el depósito esperó al menos los 2 s del límite", function () {
+    expect(res.getResponseTime()).to.be.at.least(2000);
+  });
+  test("trae el traceId para seguirlo", function () {
+    expect(res.getBody().traceId).to.match(/^[0-9a-f]{32}$/);
+  });
+}
+
+docs {
+  Otra operación retiene la cuenta `DEMO-LOCK-001` durante **3 s** y este depósito solo puede esperar **2 s**. Falla siempre. **Tarda ~3 s**: es lo esperado.
+
+  Guarda el `traceId` para los pasos 2 y 3.
+}

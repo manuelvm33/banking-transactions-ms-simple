@@ -1,0 +1,29 @@
+meta {
+  name: 4 Por qué (causa raíz)
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{baseUrl}}/api/monitoring/logs?q=DEMO-LOCK-001&level=INFO
+  body: none
+  auth: none
+}
+
+params:query {
+  q: DEMO-LOCK-001
+  level: INFO
+}
+
+tests {
+  test("alguien retuvo la cuenta 3000 ms, más que los 2 s de espera", function () {
+    expect(res.getStatus()).to.equal(200);
+    const linea = res.getBody().entries.find(e => e.message.includes("locked for"));
+    expect(linea, "no aparece la línea INFO de la demo").to.exist;
+    expect(linea.message).to.contain("locked for 3000 ms");
+  });
+}
+
+docs {
+  **Causa raíz:** otra operación retuvo la cuenta **3 s**, más que los **2 s** que el depósito está dispuesto a esperar.
+}

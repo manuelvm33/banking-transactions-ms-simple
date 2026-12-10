@@ -1,0 +1,20 @@
+meta {
+  name: 3 Cuenta inexistente (404)
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/api/transactions/history/{{cuentaInexistente}}
+  body: none
+  auth: none
+}
+
+tests {
+  test("responde 404", function () {
+    expect(res.getStatus()).to.equal(404);
+  });
+  test("con el código RESOURCE_NOT_FOUND", function () {
+    expect(res.getBody().code).to.equal("RESOURCE_NOT_FOUND");
+  });
+}

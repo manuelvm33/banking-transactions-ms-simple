@@ -1,0 +1,55 @@
+meta {
+  name: 1 Depósito
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/api/transactions/deposits
+  body: json
+  auth: none
+}
+
+headers {
+  X-Correlation-Id: bruno-deposito
+}
+
+body:json {
+  {
+    "accountNumber": "{{cuentaOrigen}}",
+    "amount": 150000.00,
+    "description": "Bruno: deposito"
+  }
+}
+
+script:post-response {
+  const body = res.getBody();
+  bru.setVar("referenciaDeposito", body.reference);
+  bru.setVar("saldoTrasDeposito", body.targetBalanceAfter);
+}
+
+tests {
+  test("responde 201 Created", function () {
+    expect(res.getStatus()).to.equal(201);
+  });
+  test("es un depósito completado en COP", function () {
+    const body = res.getBody();
+    expect(body.type).to.equal("DEPOSIT");
+    expect(body.status).to.equal("COMPLETED");
+    expect(body.currency).to.equal("COP");
+    expect(body.amount).to.equal(150000);
+  });
+  test("entra en la cuenta correcta", function () {
+    expect(res.getBody().targetAccountNumber).to.equal(bru.getEnvVar("cuentaOrigen"));
+  });
+  test("devuelve los identificadores para rastrearlo", function () {
+    const body = res.getBody();
+    expect(body.reference).to.be.a("string").and.not.be.empty;
+    expect(body.correlationId).to.equal("bruno-deposito");
+    expect(body.traceId).to.match(/^[0-9a-f]{32}$/);
+  });
+}
+
+docs {
+  Deposita $150.000 y guarda la **referencia** y el **saldo resultante** para los pasos siguientes.
+}

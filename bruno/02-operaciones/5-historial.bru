@@ -1,0 +1,31 @@
+meta {
+  name: 5 Historial de la cuenta
+  type: http
+  seq: 5
+}
+
+get {
+  url: {{baseUrl}}/api/transactions/history/{{cuentaOrigen}}?size=5
+  body: none
+  auth: none
+}
+
+params:query {
+  size: 5
+}
+
+tests {
+  test("responde 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+  test("lo más reciente es la transferencia, como salida (DEBIT)", function () {
+    const primero = res.getBody().content[0];
+    expect(primero.reference).to.equal(bru.getVar("referenciaTransferencia"));
+    expect(primero.direction).to.equal("DEBIT");
+    expect(primero.counterpartyAccountNumber).to.equal(bru.getEnvVar("cuentaDestino"));
+  });
+}
+
+docs {
+  El historial muestra las operaciones de la cuenta, de la más reciente a la más antigua.
+}

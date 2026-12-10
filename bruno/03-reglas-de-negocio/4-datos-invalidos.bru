@@ -1,0 +1,33 @@
+meta {
+  name: 4 Monto negativo (400)
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{baseUrl}}/api/transactions/deposits
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "accountNumber": "{{cuentaOrigen}}",
+    "amount": -5
+  }
+}
+
+tests {
+  test("responde 400", function () {
+    expect(res.getStatus()).to.equal(400);
+  });
+  test("con el código VALIDATION_ERROR y el campo que falla", function () {
+    const body = res.getBody();
+    expect(body.code).to.equal("VALIDATION_ERROR");
+    expect(body.details[0].field).to.equal("amount");
+  });
+}
+
+docs {
+  La petición se rechaza **antes** de llegar a la lógica de negocio, y la respuesta dice qué campo corregir.
+}

@@ -1,0 +1,36 @@
+meta {
+  name: 2 Cuenta bloqueada por el banco (422)
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/api/transactions/deposits
+  body: json
+  auth: none
+}
+
+headers {
+  X-Correlation-Id: bruno-cuenta-bloqueada
+}
+
+body:json {
+  {
+    "accountNumber": "{{cuentaBloqueada}}",
+    "amount": 1000.00,
+    "description": "Bruno: deposito a cuenta BLOCKED"
+  }
+}
+
+tests {
+  test("responde 422", function () {
+    expect(res.getStatus()).to.equal(422);
+  });
+  test("con el código ACCOUNT_NOT_OPERABLE", function () {
+    expect(res.getBody().code).to.equal("ACCOUNT_NOT_OPERABLE");
+  });
+}
+
+docs {
+  La cuenta 3000000002 está en estado `BLOCKED` (decisión del banco). **No confundir** con el bloqueo temporal de la carpeta 4, que dura milisegundos y lo pone la base de datos.
+}
