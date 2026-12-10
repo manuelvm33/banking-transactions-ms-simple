@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Banking Transactions · Observabilidad</title>
+    <link rel="stylesheet" href="/dashboard/dashboard.css?v=6">
+    <script src="/dashboard/vendor/chart.umd.min.js"></script>
+</head>
+<body class="viz-root">
+
+<header class="topbar">
+    <div class="brand">
+        <span class="logo" aria-hidden="true">◆</span>
+        <div>
+            <h1>banking-transactions-ms</h1>
+            <p class="subtitle">Métricas, logs y trazas en vivo · vista de laboratorio: en el equipo estas señales se ven en Grafana o Splunk</p>
+        </div>
+    </div>
+    <div class="controls">
+        <span id="health" class="status status-unknown" title="Estado de /actuator/health">● Estado: …</span>
+        <label>Actualizar cada
+            <select id="refreshInterval">
+                <option value="2000">2 s</option>
+                <option value="5000" selected>5 s</option>
+                <option value="10000">10 s</option>
+                <option value="30000">30 s</option>
+                <option value="0">Pausado</option>
+            </select>
+        </label>
+        <button id="refreshNow" type="button">↻ Actualizar</button>
+        <button id="generateTraffic" type="button" class="primary"
+                title="Ejecuta operaciones reales contra la API (algunas fallan a propósito)">▶ Generar tráfico</button>
+        <button id="lockConflict" type="button"
+                title="POST /api/demo/lock-conflict: otra operación retiene la cuenta 3 s y el depósito solo espera 2 s → 503 (requiere el perfil local)">⚠ Provocar bloqueo (503)</button>
+    </div>
+</header>
+
+<div id="banner" class="banner" hidden></div>
+
+<main>
+    <!-- Fila de indicadores -->
+    <section class="stats" aria-label="Indicadores principales">
+        <div class="stat"><span class="stat-label">Uptime</span><span class="stat-value" id="s-uptime">–</span></div>
+        <div class="stat"><span class="stat-label">Peticiones API</span><span class="stat-value" id="s-requests">–</span><span class="stat-sub" id="s-rps">–</span></div>
+        <div class="stat"><span class="stat-label" title="Calculado desde los buckets de http.server.requests, igual que el gráfico">Latencia p95 · 5 min</span><span class="stat-value" id="s-p95">–</span><span class="stat-sub" id="s-avg">–</span></div>
+        <div class="stat"><span class="stat-label" title="SLO de disponibilidad: solo cuentan los 5xx (errores del servidor). Los 4xx son rechazos de negocio: la API respondió bien.">5xx · SLO · 5 min</span><span class="stat-value" id="s-errorRate">–</span><span class="stat-sub" id="s-errors">–</span></div>
+        <div class="stat"><span class="stat-label">Transacciones OK</span><span class="stat-value" id="s-txOk">–</span><span class="stat-sub" id="s-txRejected">–</span></div>
+        <div class="stat"><span class="stat-label" title="Heap usado incluye basura aún no recolectada. «Vivo tras GC» es lo que la aplicación retiene de verdad.">Heap JVM</span><span class="stat-value" id="s-heap">–</span><span class="stat-sub" id="s-cpu">–</span></div>
+        <div class="stat"><span class="stat-label" title="Conexiones activas / máximo del pool. Debajo: espera por una conexión libre (p95, 5 min) y peticiones en cola ahora.">Conexiones BD</span><span class="stat-value" id="s-db">–</span><span class="stat-sub" id="s-dbSub">–</span></div>
+    </section>
+
+    <section class="grid">
+        <article class="panel">
+            <h2>Peticiones por segundo</h2>
+            <p class="panel-note">API de negocio, por intervalo de muestreo</p>
+            <div class="chart-box"><canvas id="c-rps" aria-label="Peticiones por segundo"></canvas></div>
+        </article>
+        <article class="panel">
+            <h2>Tiempo de respuesta (ms)</h2>
+            <p class="panel-note">Media, p95 y p99 de cada intervalo, desde los buckets de <code>http.server.requests</code></p>
+            <div class="chart-box"><canvas id="c-latency" aria-label="Latencia"></canvas></div>
+        </article>
+        <article class="panel">
+            <h2>Respuestas con error</h2>
+            <p class="panel-note">4xx (cliente) y 5xx (servidor) por intervalo</p>
+            <div class="chart-box"><canvas id="c-errors" aria-label="Errores HTTP"></canvas></div>
+        </article>
+        <article class="panel">
+            <h2>Transacciones completadas</h2>
+            <p class="panel-note">Por tipo y por intervalo</p>
+            <div class="chart-box"><canvas id="c-tx" aria-label="Transacciones"></canvas></div>
+        </article>
+        <article class="panel">
+            <h2>Tiempo de ejecución por operación (ms)</h2>
+            <p class="panel-note">p95 de los últimos 5 min: <code>banking.transaction</code> por tipo</p>
+            <div class="chart-box"><canvas id="c-txTime" aria-label="Tiempo de ejecucion"></canvas></div>
+        </article>
+        <article class="panel">
+            <h2>Volumen operado (COP)</h2>
+            <p class="panel-note">Suma de importes completados por tipo de operación</p>
+            <div class="volume" id="volume"></div>
+            <h3>No completadas por motivo</h3>
+            <div class="table-wrap short"><table class="table compact"><tbody id="rejections"></tbody></table></div>
+        </article>
+        <article class="panel">
+            <h2>Heap JVM (MB)</h2>
+            <div class="chart-box small"><canvas id="c-heap" aria-label="Heap"></canvas></div>
+        </article>
+        <article class="panel">
+            <h2>CPU del proceso (%)</h2>
+            <div class="chart-box small"><canvas id="c-cpu" aria-label="CPU"></canvas></div>
+        </article>
+        <article class="panel">
+            <h2>Logs de error y advertencia</h2>
+            <p class="panel-note">Líneas nuevas por intervalo</p>
+            <div class="chart-box small"><canvas id="c-logs" aria-label="Logs por nivel"></canvas></div>
+        </article>
+    </section>
+
+    <section class="grid two">
+        <article class="panel">
+            <h2>Endpoints</h2>
+            <div class="table-wrap"><table class="table">
+                <thead><tr><th>Método</th><th>URI</th><th class="num">Peticiones</th><th class="num">Errores</th><th class="num">Media ms</th><th class="num">Máx ms</th></tr></thead>
+                <tbody id="endpoints"></tbody>
+            </table></div>
+        </article>
+        <article class="panel">
+            <h2>Conversión informativa COP → USD/EUR</h2>
+            <dl class="kv" id="fxDetails"></dl>
+            <h3>Errores por código</h3>
+            <p class="panel-note">Desde el arranque. «Generar tráfico» envía a propósito 1 error de cada tipo por clic (fondos insuficientes, importe inválido, cuenta inexistente, cuenta bloqueada).</p>
+            <div class="table-wrap short"><table class="table compact"><tbody id="errorCodes"></tbody></table></div>
+        </article>
+    </section>
+
+    <section class="grid two">
+        <article class="panel">
+            <h2>Trazas recientes</h2>
+            <p class="panel-note">Spans de OpenTelemetry capturados en memoria. Pulse una traza para ver su cascada.</p>
+            <div class="table-wrap"><table class="table clickable">
+                <thead><tr><th>Inicio</th><th>Operación</th><th class="num">Duración</th><th class="num">Spans</th><th>Estado</th></tr></thead>
+                <tbody id="traces"></tbody>
+            </table></div>
+        </article>
+        <article class="panel">
+            <h2>Cascada de la traza <span id="traceTitle" class="muted mono"></span></h2>
+            <div class="chart-box tall"><canvas id="c-waterfall" aria-label="Cascada de spans"></canvas></div>
+            <pre id="spanDetails" class="details">Seleccione una traza.</pre>
+        </article>
+    </section>
+
+    <section class="panel">
+        <div class="panel-head">
+            <h2>Logs</h2>
+            <div class="filters">
+                <label>Nivel mínimo
+                    <select id="logLevel">
+                        <option value="">Todos</option>
+                        <option value="INFO" selected>INFO</option>
+                        <option value="WARN">WARN</option>
+                        <option value="ERROR">ERROR</option>
+                    </select>
+                </label>
+                <label>Ventana
+                    <select id="logSince">
+                        <option value="5m">5 min</option>
+                        <option value="15m">15 min</option>
+                        <option value="1h">1 h</option>
+                        <option value="all" selected>Toda la retención</option>
+                    </select>
+                </label>
+                <input id="logSearch" type="search"
+                       placeholder="Texto, traceId (32 hex) o cid:&lt;correlationId&gt;"
+                       title="Texto en el mensaje o en los campos. Un traceId de 32 caracteres hex filtra por traza; cid:valor filtra por correlationId.">
+            </div>
+        </div>
+        <p class="panel-note"><b id="logMatched">–</b> <span id="logRetention" class="muted"></span></p>
+        <p class="panel-note muted" id="logCounts"></p>
+        <div class="log-wrap">
+            <table class="table logs">
+                <thead><tr><th>Hora</th><th>Nivel</th><th>Logger</th><th>Mensaje</th><th>traceId</th><th>correlationId</th></tr></thead>
+                <tbody id="logs"></tbody>
+            </table>
+        </div>
+    </section>
+</main>
+
+<script src="/dashboard/dashboard.js?v=6"></script>
+</body>
+</html>

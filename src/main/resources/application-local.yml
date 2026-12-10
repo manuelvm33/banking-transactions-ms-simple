@@ -1,0 +1,7 @@
+# Perfil "local": solo para la maquina del desarrollador.
+#   mvn spring-boot:run -Dspring-boot.run.profiles=local
+#   java -jar target/banking-transactions-ms-simple-1.0.0-SNAPSHOT.jar --spring.profiles.active=local
+# Activa los escenarios de demostracion (POST /api/demo/lock-conflict). Ver docs/demo-runbook.md.
+demo:
+  scenarios:
+    enabled: true

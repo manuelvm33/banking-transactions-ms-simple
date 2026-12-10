@@ -1,0 +1,119 @@
+spring:
+  application:
+    name: banking-transactions-ms-simple
+  datasource:
+    # H2 en memoria emulando MySQL: el DDL de schema.sql es SQL de MySQL.
+    # LOCK_TIMEOUT=2000: si una cuenta esta bloqueada por otra operacion, se espera como maximo 2 s;
+    # despues la operacion falla y se responde 503 ACCOUNT_LOCKED (ver GlobalExceptionHandler).
+    url: jdbc:h2:mem:bankingdb;MODE=MySQL;DATABASE_TO_LOWER=TRUE;CASE_INSENSITIVE_IDENTIFIERS=TRUE;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE;LOCK_TIMEOUT=2000
+    username: sa
+    password:
+  sql:
+    init:
+      mode: always   # ejecuta schema.sql y data.sql al arrancar
+  jpa:
+    open-in-view: false
+    hibernate:
+      # El esquema lo crea schema.sql; Hibernate solo comprueba que las entidades coinciden.
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+  h2:
+    console:
+      enabled: true
+      path: /h2-console
+  web:
+    # Idioma fijo en ingles: los mensajes de Bean Validation ("must not be blank"...) no dependen
+    # del idioma del sistema operativo ni del Accept-Language del cliente. Un solo idioma en la API.
+    locale: en
+    locale-resolver: fixed
+
+server:
+  port: ${PORT:8080}
+  error:
+    include-message: never
+    include-stacktrace: never
+
+# Sin seguridad: todos los endpoints de actuator expuestos son publicos. Solo para desarrollo/pruebas.
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus,loggers
+  endpoint:
+    health:
+      show-details: always
+  tracing:
+    sampling:
+      probability: 1.0
+  metrics:
+    distribution:
+      # Buckets de histograma (http_server_requests_seconds_bucket): p95/p99 se calculan desde ellos,
+      # igual que histogram_quantile() en Prometheus. Ver MetricsSampler.
+      percentiles-histogram:
+        http.server.requests: true
+        # p95 por operacion (grafico "Tiempo de ejecucion"): la media acumulada oculta las esperas.
+        banking.transaction: true
+        # Espera para obtener una conexion del pool: indica si el pool esta saturado.
+        hikaricp.connections.acquire: true
+  info:
+    env:
+      enabled: true
+
+info:
+  app:
+    name: ${spring.application.name}
+    description: Banking transactions microservice (simplified)
+    version: 1.0.0
+
+springdoc:
+  # Declarados a proposito: si no, SpringDoc escribe 2 WARN al arrancar ("enabled by default") que se
+  # mezclan con los errores reales en el dashboard. En un entorno productivo se pondrian a false.
+  api-docs:
+    enabled: true
+  swagger-ui:
+    enabled: true
+    path: /swagger-ui.html
+    operations-sorter: method
+
+logging:
+  # Consola legible con IDs de correlacion; archivo en JSON estructurado (formato logstash).
+  pattern:
+    correlation: "[${spring.application.name:},%X{traceId:-},%X{spanId:-}] [cid=%X{correlationId:-} rid=%X{requestId:-}] "
+  file:
+    name: logs/banking-transactions.log
+  structured:
+    format:
+      file: logstash
+  level:
+    root: info
+    # INFO: una sola linea por peticion (RequestTracingFilter). El detalle por operacion queda en DEBUG.
+    com.bank.transactions: info
+    org.hibernate.SQL: warn
+    # SqlExceptionHelper escribe 2 WARN sin contexto por cada error SQL (p. ej. timeout de bloqueo 50200)
+    # que GlobalExceptionHandler ya registra con traceId, codigo y cuenta. Se dejan solo sus ERROR.
+    org.hibernate.orm.jdbc.error: error
+
+app:
+  # Conversion informativa COP -> USD/EUR (GET /api/exchange/convert). No afecta a las transacciones.
+  exchange:
+    # Tasas fijas: 1 unidad de la divisa = X COP (estilo TRM). Valores de referencia, no reales.
+    # Son la unica fuente de tasas por ahora: no se consulta ninguna API externa.
+    fixed-rates:
+      USD: 4000
+      EUR: 4350
+  monitoring:
+    sample-interval: 5s
+    max-samples: 180
+    # Retencion por nivel: WARN/ERROR se guardan mas tiempo que INFO/DEBUG (ver LogStore).
+    max-logs: 500
+    max-error-logs: 2000
+    max-traces: 200
+
+# Escenarios de demostracion (POST /api/demo/lock-conflict). Apagado por defecto: solo se activa con
+# el perfil "local" (application-local.yml), y ademas exige este flag. Ver docs/demo-runbook.md.
+demo:
+  scenarios:
+    enabled: false

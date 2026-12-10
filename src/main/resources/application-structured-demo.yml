@@ -1,0 +1,28 @@
+# Perfil "structured-demo": EJEMPLO de personalizacion del logging estructurado (JSON).
+# No cambia el comportamiento normal: solo se aplica si se activa este perfil explicitamente.
+#   java -jar target/banking-transactions-ms-simple-1.0.0-SNAPSHOT.jar --spring.profiles.active=local,structured-demo
+# Ver docs/structured-logging-personalizado.md.
+logging:
+  file:
+    # Archivo separado: no se mezcla con logs/banking-transactions.log.
+    name: logs/structured-demo.log
+  structured:
+    format:
+      # La consola tambien sale en JSON (por defecto es texto legible) para poder capturarla.
+      console: logstash
+    json:
+      # 1) Quitar campos que no aportan.
+      exclude:
+        - "@version"
+        - level_value
+      # 2) Renombrar campos al estandar del equipo.
+      rename:
+        logger_name: logger
+        thread_name: thread
+      # 3) Agregar campos fijos a todas las lineas.
+      add:
+        service: ${spring.application.name}
+        environment: demo
+        team: banking-core
+      # 4) Personalizacion por codigo: campos calculados a partir de cada evento.
+      customizer: com.bank.transactions.observability.DemoStructuredLogCustomizer
